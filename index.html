@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>e-Bantu Baca - Superhero</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Lexend:wght@300;400;600;700&family=Noto+Serif:wght@400;700&display=swap');
+        
+        :root {
+            --hero-red: #E63946;
+            --hero-blue: #1D3557;
+            --hero-yellow: #FFB703;
+            --hero-sky: #A8DADC;
+            --hero-black: #111111;
+        }
+
+        body { 
+            font-family: 'Lexend', sans-serif; 
+            background-color: var(--hero-blue);
+            overflow-x: hidden;
+            margin: 0;
+            height: 100vh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        h1, h2, h3, h4, .font-cartoon {
+            font-family: 'Fredoka', cursive;
+            font-weight: 700;
+        }
+
+        .learning-font {
+            font-family: 'Noto Serif', 'Times New Roman', serif;
+            font-weight: 700;
+        }
+
+        .hero-bg {
+            background: linear-gradient(to bottom, #1D3557 0%, #457B9D 100%);
+            width: 100%; height: 100vh; position: fixed; top: 0; left: 0; z-index: -1;
+        }
+
+        .city-skyline {
+            position: fixed; bottom: 0; width: 100%; height: 20vh;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 100" preserveAspectRatio="none"><path d="M0,100 L0,50 L50,50 L50,20 L100,20 L100,60 L150,60 L150,10 L200,10 L200,80 L250,80 L250,30 L300,30 L300,70 L350,70 L350,20 L400,20 L400,90 L450,90 L450,40 L500,40 L500,10 L550,10 L550,60 L600,60 L600,30 L650,30 L650,80 L700,80 L700,20 L750,20 L750,50 L800,50 L800,10 L850,10 L850,70 L900,70 L900,40 L950,40 L950,90 L1000,90 L1000,100 Z" fill="%230b132b"/></svg>');
+            background-size: cover; z-index: -1; opacity: 0.5;
+        }
+
+        .bubble-btn {
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 6px 0px var(--hero-black);
+            cursor: pointer; user-select: none; touch-action: manipulation;
+            border: 3px solid var(--hero-black);
+        }
+
+        .bubble-btn:active { transform: translateY(3px) scale(0.98); box-shadow: 0 2px 0px var(--hero-black); }
+        .bubble-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; box-shadow: 0 3px 0px var(--hero-black); }
+
+        .syllable-highlight { color: var(--hero-red); display: inline-block; }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.98);
+            border: 5px solid var(--hero-black);
+            border-radius: 1.5rem; box-shadow: 8px 8px 0px rgba(0, 0, 0, 0.2);
+        }
+
+        .hero-char {
+            font-size: 7rem; animation: hero-float 3s ease-in-out infinite;
+            filter: drop-shadow(6px 6px 0px rgba(0,0,0,0.2));
+        }
+        @keyframes hero-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        .coin-anim { animation: spin-coin 2s linear infinite; display: inline-block; }
+        @keyframes spin-coin { 0% { transform: rotateY(0deg); } 100% { transform: rotateY(360deg); } }
+
+        .game-canvas {
+            position: relative; width: 100%; height: 420px; background: #f8fafc;
+            border-radius: 1rem; border: 4px dashed #94a3b8; overflow: hidden;
+        }
+        .game-target {
+            position: absolute; cursor: pointer; transition: transform 0.2s;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .game-label {
+            background: white; border: 2px solid black; padding: 2px 10px;
+            border-radius: 10px; font-weight: 800; font-size: 0.8rem;
+            margin-top: -5px; box-shadow: 3px 3px 0px black;
+        }
+
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.3); border-top: 3px solid #ffffff;
+            border-radius: 50%; width: 18px; height: 18px; animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: #FFB703; border-radius: 10px; }
+
+        .instruction-banner {
+            background-color: #fef08a;
+            border: 3px solid #000;
+            padding: 12px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+            box-shadow: 4px 4px 0px rgba(0,0,0,1);
+            animation: slideDown 0.4s ease-out;
+        }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-hidden">
+
+    <div class="hero-bg">
+        <div class="city-skyline"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="p-3 z-30">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div onclick="resetToLanding()" class="cursor-pointer flex items-center gap-2 bg-yellow-400 px-4 py-1.5 rounded-xl border-4 border-black shadow-[4px_4px_0px_black] active:shadow-none transition-all">
+                <span class="text-2xl">🦸‍♂️</span>
+                <h1 class="text-lg text-black font-cartoon uppercase tracking-tighter italic">e-Bantu Baca</h1>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button onclick="toggleMusic()" class="bg-black text-white p-2.5 rounded-full border-4 border-yellow-400 active:scale-90 transition-all">
+                    <span id="music-icon" class="text-lg">🎵</span>
+                </button>
+                <div id="coin-counter-nav" class="hidden font-cartoon text-sm text-black bg-yellow-400 border-4 border-black px-4 py-1.5 rounded-xl shadow-[4px_4px_0px_black] flex items-center gap-2">
+                    <span class="text-lg coin-anim">🪙</span> <span id="user-coins-val">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="app-main" class="flex-grow p-4 md:p-6 max-w-6xl mx-auto w-full relative z-20 overflow-y-auto">
+        
+        <!-- LANDING SCREEN -->
+        <div id="landing-screen" class="text-center py-6">
+            <div class="mb-6 flex justify-center gap-6">
+                <div class="hero-char">🦸‍♂️</div>
+                <div class="hero-char" style="animation-delay: 0.5s">🦸‍♀️</div>
+            </div>
+            <h1 class="text-5xl md:text-7xl text-white font-cartoon mb-2 drop-shadow-[4px_4px_0px_black] uppercase italic tracking-tighter">e-Bantu Baca</h1>
+            <p class="text-yellow-300 font-bold mb-8 uppercase tracking-widest text-xs bg-black/40 inline-block px-5 py-1.5 rounded-full">Kumpul Koin & Jadi Wira Terbilang!</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl mx-auto">
+                <button onclick="showMuridLogin()" class="bubble-btn bg-yellow-400 text-black p-6 rounded-2xl flex flex-col items-center hover:scale-105 transition-all">
+                    <span class="text-6xl mb-1">👦</span>
+                    <span class="text-xl md:text-2xl font-cartoon uppercase">MOD MURID</span>
+                </button>
+                <button onclick="showGuruLogin()" class="bubble-btn bg-white text-black p-6 rounded-2xl flex flex-col items-center hover:scale-105 transition-all border-black">
+                    <span class="text-6xl mb-1">👩‍🏫</span>
+                    <span class="text-xl md:text-2xl font-cartoon uppercase">MOD GURU</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- LOGIN MURID -->
+        <div id="murid-login" class="hidden max-w-md mx-auto py-6">
+            <div class="glass-card p-8 text-center border-black shadow-[8px_8px_0px_black]">
+                <div class="text-5xl mb-3">⚡</div>
+                <h2 class="text-2xl font-cartoon text-red-600 mb-6 uppercase italic tracking-tight">Identiti Wira</h2>
+                <div class="space-y-3 mb-6">
+                    <input type="text" id="murid-name-input" class="w-full p-4 text-center text-lg border-4 border-black rounded-xl uppercase font-bold focus:ring-4 ring-yellow-400 outline-none" placeholder="NAMA WIRA">
+                    <input type="text" id="murid-school-input" class="w-full p-4 text-center text-lg border-4 border-black rounded-xl uppercase font-bold focus:ring-4 ring-yellow-400 outline-none" placeholder="SEKOLAH">
+                </div>
+                <button id="btn-login-murid" onclick="loginMurid()" class="w-full bubble-btn bg-yellow-400 text-black py-4 rounded-xl font-cartoon text-xl md:text-2xl uppercase flex items-center justify-center gap-2">
+                    <div id="login-loader-murid" class="loader hidden"></div>
+                    <span id="login-btn-text">MULA MISI!</span>
+                </button>
+                <button onclick="resetToLanding()" class="mt-6 text-black font-bold hover:text-red-600 text-xs uppercase underline tracking-widest">← KEMBALI</button>
+            </div>
+        </div>
+
+        <!-- LOGIN GURU -->
+        <div id="guru-login" class="hidden max-w-md mx-auto py-6">
+            <div class="glass-card p-8 text-center border-black shadow-[8px_8px_0px_black]">
+                <div class="text-5xl mb-3">🛰️</div>
+                <h2 class="text-2xl font-cartoon text-blue-900 mb-6 uppercase tracking-widest">Akses Komandan</h2>
+                <div class="space-y-3 mb-6">
+                    <input type="text" id="guru-school-input" class="w-full p-4 border-4 border-black text-center text-lg rounded-xl uppercase font-bold" placeholder="SEKOLAH">
+                    <input type="password" id="guru-pass" class="w-full p-4 border-4 border-black text-center text-lg rounded-xl" placeholder="KATA LALUAN">
+                </div>
+                <button onclick="loginGuru()" class="w-full bubble-btn bg-blue-900 text-white py-4 rounded-xl font-cartoon text-lg uppercase">DASHBOARD</button>
+                <button onclick="resetToLanding()" class="mt-6 text-black font-bold text-xs uppercase underline tracking-widest">← KEMBALI</button>
+            </div>
+        </div>
+
+        <!-- WELCOME SCREEN -->
+        <div id="welcome-screen" class="hidden text-center">
+            <div class="bg-yellow-400 border-4 border-black p-5 rounded-2xl mb-6 flex flex-col md:flex-row justify-between items-center gap-4 shadow-[6px_6px_0px_black]">
+                <div class="text-left flex items-center gap-3">
+                    <div class="text-5xl">🚀</div>
+                    <div>
+                        <p id="user-display" class="text-black font-cartoon text-xl md:text-2xl uppercase italic"></p>
+                        <div id="school-display-badge" class="bg-black text-yellow-400 px-3 py-0.5 rounded font-bold text-[9px] inline-block uppercase"></div>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center bg-white border-4 border-black p-2 rounded-xl min-w-[100px]">
+                    <span class="text-xl coin-anim">🪙</span>
+                    <span id="welcome-coins" class="text-xl font-black">0</span>
+                    <span class="text-[8px] font-bold uppercase opacity-60">KOIN WIRA</span>
+                </div>
+            </div>
+            
+            <h2 class="text-2xl text-white font-cartoon mb-6 drop-shadow-md uppercase tracking-wider italic">PILIH JILID BUKU</h2>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-5xl mx-auto">
+                <button onclick="showJilid(1)" class="bubble-btn bg-blue-600 text-white p-5 rounded-3xl flex flex-col items-center group min-h-[160px] justify-center shadow-[6px_6px_0px_black]">
+                    <div class="text-6xl mb-2 group-hover:scale-110 transition-transform">📘</div>
+                    <span class="text-2xl font-cartoon">JILID 1</span>
+                </button>
+                <button onclick="showJilid(2)" class="bubble-btn bg-red-600 text-white p-5 rounded-3xl flex flex-col items-center group min-h-[160px] justify-center shadow-[6px_6px_0px_black]">
+                    <div class="text-6xl mb-2 group-hover:scale-110 transition-transform">📕</div>
+                    <span class="text-2xl font-cartoon">JILID 2</span>
+                </button>
+                <button onclick="showGameGrid()" class="bubble-btn bg-yellow-400 text-black p-5 rounded-3xl flex flex-col items-center group min-h-[160px] justify-center border-dashed shadow-[6px_6px_0px_black]">
+                    <div class="text-6xl mb-2 group-hover:rotate-12 transition-transform">🎮</div>
+                    <span class="text-2xl font-cartoon">ARKED</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- GAME GRID SCREEN -->
+        <div id="game-grid-screen" class="hidden">
+            <div class="flex items-center gap-3 mb-4">
+                <button onclick="backToWelcome()" class="bubble-btn bg-black text-white px-5 py-1.5 rounded-lg font-cartoon uppercase text-[10px]">← KEMBALI</button>
+                <h3 class="text-2xl text-white font-cartoon flex-grow text-center uppercase drop-shadow-md italic">ARKED SUPERHERO</h3>
+            </div>
+            <div class="instruction-banner">
+                <p class="text-[11px] font-black uppercase text-black">Misi Arked Superhero! Pilih permainan kegemaran anda.</p>
+            </div>
+            <div id="game-list-container" class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl mx-auto pb-10"></div>
+        </div>
+
+        <!-- GAME PLAY SCREEN -->
+        <div id="game-play-screen" class="hidden">
+            <div class="flex justify-between items-center mb-4">
+                <button onclick="showGameGrid()" class="bubble-btn bg-red-600 text-white px-4 py-1.5 rounded-lg font-bold text-[10px]">❌ KELUAR MISI</button>
+                <div id="game-title-display" class="bg-black text-yellow-400 px-5 py-1.5 rounded-lg font-cartoon border-2 border-yellow-400 text-[10px] uppercase">GAME</div>
+            </div>
+            <div class="glass-card p-4 md:p-6 text-center border-black relative">
+                <div class="flex justify-between items-center mb-4 px-2">
+                    <div class="bg-blue-600 text-white px-4 py-1.5 rounded-lg font-cartoon border-2 border-black text-xs font-bold">SKOR: <span id="game-score">0</span></div>
+                    <div class="bg-red-600 text-white px-4 py-1.5 rounded-lg font-cartoon border-2 border-black text-xs font-bold">MASA: <span id="game-timer">30</span></div>
+                </div>
+                <div class="instruction-banner !mb-2 !py-2">
+                    <p id="game-written-instruction" class="text-[10px] font-black uppercase text-black italic">---</p>
+                </div>
+                <div class="mb-4 p-4 bg-blue-50 rounded-xl border-2 border-blue-200">
+                    <p class="text-[10px] font-black uppercase text-blue-800 mb-1 tracking-widest italic">Cari Kata Ni:</p>
+                    <div class="flex justify-center items-center gap-3">
+                         <h2 id="game-target-word" class="learning-font text-3xl md:text-5xl font-black text-black uppercase">---</h2>
+                         <button id="game-audio-btn" onclick="speakGameTarget()" class="bg-yellow-400 p-2 rounded-full border-2 border-black active:scale-90 shadow-[2px_2px_0px_black]">🔊</button>
+                    </div>
+                </div>
+                <div id="game-arena" class="game-canvas"></div>
+            </div>
+        </div>
+
+        <!-- STUDY AREA SCREEN -->
+        <div id="study-area" class="hidden">
+            <div class="flex justify-between items-center mb-4">
+                <button onclick="backToActivities()" class="bubble-btn bg-red-600 text-white px-4 py-1.5 rounded-lg font-bold text-[9px]">❌ BATAL</button>
+                <div class="bg-black text-yellow-400 px-5 py-1.5 rounded-lg font-cartoon border-2 border-yellow-400 text-[9px] uppercase italic">MISI AKTIF</div>
+            </div>
+            <div class="instruction-banner">
+                <p class="text-[11px] font-black uppercase text-black">Baca kuat-kuat ya! Pastikan suara jelas. Tekan butang mikrofon untuk mula merakam.</p>
+            </div>
+            <div class="flex flex-col items-center gap-6">
+                <div id="student-visual" class="hero-char">🦸‍♂️</div>
+                <div class="glass-card p-6 md:p-10 text-center min-h-[320px] flex-grow flex flex-col items-center justify-center relative w-full border-black">
+                    <div class="flex gap-4 mb-8">
+                        <button onclick="speakContent()" class="bg-blue-600 p-4 rounded-xl border-4 border-black text-white active:scale-90 transition-all shadow-[4px_4px_0px_black]"><span class="text-4xl">🔊</span></button>
+                        <button id="record-btn" onclick="toggleRecording()" class="bg-red-600 p-4 rounded-xl border-4 border-black text-white active:scale-90 transition-all shadow-[4px_4px_0px_black]"><span id="mic-icon" class="text-4xl">🎤</span></button>
+                    </div>
+                    <div id="record-status" class="mb-3 text-[9px] font-black text-red-600 uppercase tracking-widest opacity-0 animate-pulse">🔴 RAKAMAN AKTIF...</div>
+                    <div id="content-display" class="learning-font text-5xl md:text-7xl font-bold leading-tight text-black tracking-normal whitespace-pre-wrap uppercase"></div>
+                    <div id="item-counter" class="mt-8 text-black font-cartoon text-[10px] bg-yellow-400 px-5 py-1.5 rounded-lg border-2 border-black italic"></div>
+                </div>
+                <div class="flex justify-between w-full max-w-xl gap-4">
+                    <button id="prev-btn" onclick="prevItem()" class="bubble-btn bg-white text-black p-4 rounded-2xl font-cartoon text-lg flex-1 uppercase tracking-wide">MUNDUR</button>
+                    <button id="next-btn" onclick="nextItem()" class="bubble-btn bg-green-500 text-black p-4 rounded-2xl font-cartoon text-xl flex-1 uppercase italic font-black tracking-widest">SIAP! →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- UNIT SELECTION -->
+        <div id="unit-selection" class="hidden">
+            <div class="flex items-center gap-3 mb-4">
+                <button onclick="backToWelcome()" class="bubble-btn bg-black text-white px-5 py-1.5 rounded-lg font-cartoon uppercase text-[10px]">← KEMBALI</button>
+                <h3 id="jilid-title" class="text-xl text-white font-cartoon flex-grow text-center uppercase italic">UNIT</h3>
+            </div>
+            <div class="instruction-banner">
+                <p class="text-[11px] font-black uppercase text-black">Wira, jom pilih unit mana yang anda nak mula dulu!</p>
+            </div>
+            <div id="unit-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+        </div>
+
+        <!-- ACTIVITY SELECTION -->
+        <div id="activity-selection" class="hidden">
+            <div class="flex items-center gap-3 mb-6">
+                <button onclick="backToUnits()" class="bubble-btn bg-black text-white px-5 py-1.5 rounded-lg font-cartoon uppercase text-[10px]">← UNIT</button>
+                <h3 id="unit-title-header" class="text-lg text-white font-cartoon flex-grow text-center uppercase truncate px-2 italic">AKTIVITI</h3>
+            </div>
+            <div id="activity-grid" class="grid grid-cols-1 gap-2.5 max-w-xl mx-auto"></div>
+        </div>
+
+        <!-- GURU DASHBOARD -->
+        <div id="guru-dashboard" class="hidden">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-5 gap-3">
+                <div class="bg-black p-4 rounded-xl border-4 border-yellow-400 shadow-xl flex items-center gap-3 text-white w-full md:w-auto">
+                    <span class="text-3xl">🛰️</span>
+                    <div>
+                        <h2 class="text-lg text-yellow-400 font-cartoon uppercase tracking-tighter">LOG DATA WIRA</h2>
+                        <p id="teacher-school-display" class="font-bold uppercase text-[9px] opacity-80"></p>
+                    </div>
+                </div>
+                <button onclick="resetToLanding()" class="bubble-btn bg-red-600 text-white px-6 py-2 rounded-xl font-cartoon uppercase text-xs">LOGOUT</button>
+            </div>
+            <div class="glass-card p-3 md:p-6 overflow-hidden border-black">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs">
+                        <thead>
+                            <tr class="text-black uppercase font-cartoon border-b-2 border-black">
+                                <th class="p-2">NAMA WIRA</th>
+                                <th class="p-2 text-center">MISI</th>
+                                <th class="p-2 text-center">KOIN</th>
+                                <th class="p-2 text-center">REKOD</th>
+                                <th class="p-2 text-right">MASA AKTIF</th>
+                            </tr>
+                        </thead>
+                        <tbody id="murid-list-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODALS -->
+    <div id="recording-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="glass-card w-full max-w-lg p-5 max-h-[80vh] flex flex-col border-black">
+            <div class="flex justify-between items-center mb-4 border-b-2 border-black pb-2">
+                <h3 class="text-lg font-cartoon text-black uppercase tracking-tight italic">📁 FAIL REKOD WIRA</h3>
+                <button onclick="closeModal()" class="text-red-600 text-4xl leading-none">&times;</button>
+            </div>
+            <div id="recording-list" class="space-y-3 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <div id="mission-modal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/90">
+        <div class="glass-card w-full max-w-xs p-8 text-center border-yellow-400">
+            <div id="mission-icon" class="text-6xl mb-4">🏆</div>
+            <h2 id="mission-title" class="text-2xl font-cartoon text-black uppercase mb-1">MANTAP WIRA!</h2>
+            <p id="mission-desc" class="text-xs font-bold text-gray-600 mb-6 uppercase">Misi dah siap. Anda dapat koin ganjaran!</p>
+            <div id="mission-reward" class="text-3xl font-black text-yellow-500 mb-6">+5 🪙</div>
+            <button onclick="closeMissionModal()" class="w-full bubble-btn bg-yellow-400 text-black py-4 rounded-xl font-cartoon text-lg uppercase italic tracking-tighter">TERUSKAN PERJUANGAN</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, updateDoc, arrayUnion, serverTimestamp, addDoc, increment } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Initialization Logic
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app); 
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ebantu-baca-super-v2';
+
+        // LENGKAP: DATA JILID 1 & JILID 2
+        const appData = {
+            jilid1: [
+                { unit: "Unit 1: Vokal 'a'", aktiviti: [
+                    { name: "Aktiviti 1: Suku Kata KV (a)", content: ["a","ba","ca","da","fa","ga","ha","ja","ka","la","ma","na","pa","ra","sa","ta","va","wa","ya","za"], type: "kv" },
+                    { name: "Aktiviti 2: Suku Kata KV+KV (ba ca)", content: ["ba ca","ba pa","ba wa","da da","da ra","ga ya","ja ga","ja la","ja wa","ka ca","ka ta","ka ya","la da","la ma","la wa"], type: "kvkv" },
+                    { name: "Aktiviti 3: Suku Kata KV+KV (ma ka)", content: ["ma ka","ma na","ma ra","ma sa","ma ta","na ma","pa da","pa ra","pa ya","ra ga","ra sa","ra ta","sa ma","sa wa","sa ya"], type: "kvkv" },
+                    { name: "Aktiviti 4: Bacaan", content: ["ka ta","ka ya","la da","la ga","la ma","la wa","ma ma","ma na","ma ra","ma sa","ma ta","ma ya","na da","na ga","na ma","pa da","pa ha","pa pa","pa ra","pa ya","ra ga","ra ja","ra sa","ra ta"], type: "kvkv" },
+                    { name: "Aktiviti 5: Ayat Mudah", content: ["apa ada sana\nsana ada raga", "mana nana\nnana ada sana", "mama nama apa\nmama kata nama hana", "mama saya kaya\nsaya ada mama"], type: "ayat" }
+                ]},
+                { unit: "Unit 2: Vokal 'i'", aktiviti: [
+                    { name: "Aktiviti 1: Suku Kata KV (i)", content: ["i","bi","ci","di","fi","gi","hi","ji","ki","li","mi","ni","pi","ri","si","ti","vi","wi","yi","zi"], type: "kv" },
+                    { name: "Aktiviti 2: KV+KV (bi ji)", content: ["bi ji","bi li","di ri","gi gi","da ra","ki ri","ki wi","li di","li li","mi ni","Mi ri","pi li","pi pi","si ni","si si","Si ti"], type: "kvkv" },
+                    { name: "Aktiviti 3: Vokal 'a' & 'i'", content: ["ba si","ba yi","da ki","ga ji","ga li","ja ri","ja wi","ka ki","ka ri","la ci","la gi","ma ti","ra gi","sa ri","ta li"], type: "kvkv" },
+                    { name: "Aktiviti 4: Vokal 'i' & 'a'", content: ["bi la","bi na","bi sa","gi la","ji ka","ji wa","ki ra","ki ta","li ma","Mi la","Mi na","ni la","pi ta","si la","ti ga"], type: "kvkv" },
+                    { name: "Aktiviti 5: Baca Frasa", content: ["tiga kali","cili padi","lima jari","kaki kiri","nasi basi","raya haji","biji sawi","sari Yani","jari kali","sara diri","gari kaki","hina jiwa"], type: "frasa" },
+                    { name: "Aktiviti 6: Soal Jawab", content: ["Ini apa?\nIni jari.", "Ini apa?\nIni jari kaki.", "Ini apa?\nIni jari kaki Rani."], type: "ayat" },
+                    { name: "Aktiviti 7: Baca Lagi", content: ["Mana Ani?\nAni di sana.", "Apa nama mama Ani?\nMama Ani nama Yani."], type: "ayat" },
+                    { name: "Aktiviti 8: Ayat Panjang", content: ["Hadi ada lidi.\nHadi ada padi.\nLidi Hadi ada di sana.\nPadi Hadi ada di sini.\nHadi ada lima lidi."], type: "ayat" }
+                ]},
+                { unit: "Unit 3: Vokal 'u'", aktiviti: [
+                    { name: "Aktiviti 1: KV (u)", content: ["u","bu","cu","du","fu","gu","hu","ju","ku","lu","mu","nu","pu","ru","su","tu","wu","yu","zu"], type: "kv" },
+                    { name: "Aktiviti 2: KV+KV (bu bu)", content: ["bu bu","bu cu","bu du","bu ku","bu lu","cu cu","du ku","du lu","gu ru","ku ku","ku tu","lu cu","pu yu","su du","su su"], type: "kvkv" },
+                    { name: "Aktiviti 3: Vokal u & a", content: ["bu ka","bu ta","cu ka","du ka","gu la","ku da","lu ka","lu sa","mu da","mu ka","mu la","Mu sa","ru sa","su ka","tu ba"], type: "kvkv" },
+                    { name: "Aktiviti 4: Vokal a & u", content: ["ba baru","ba ju","la labu","ba tu","da du","da gu","ga tu","ka yu","la bu","la gu","la ju","ma du","ma ju","pa ku","Ra bu","ra tu","sa tu"], type: "kvkv" },
+                    { name: "Aktiviti 5: Vokal u & i", content: ["bu di","bu li","cu ri","cu ti","du li","du ri","gu li","ju di","ju ri","ku li","pu ji","ru gi","su di","su gi","Su ri"], type: "kvkv" },
+                    { name: "Aktiviti 6: Vokal i & u", content: ["i bu","i su","i tu","bi ru","bi su","ci ku","li ku","pi lu","ri bu","Si bu","si pu","si tu","ti pu","ti ru","ti su"], type: "kvkv" },
+                    { name: "Aktiviti 7: Bacaan Guli", content: ["Ini guli.\nGuli Siva ada di sana.\nGuli Abu ada di sini.\nGuli Tati ada di sana sini.\nGuli - guli ada di sana sini."], type: "ayat" }
+                ]},
+                { unit: "Unit 4: Vokal 'o'", aktiviti: [
+                    { name: "Aktiviti 1: KV (o)", content: ["o","bo","co","do","fo","go","ho","jo","ko","lo","mo","no","po","ro","so","to","vo","wo","yo","zo"], type: "kv" },
+                    { name: "Aktiviti 2: KV+KV (fo to)", content: ["fo to","ko ko","lo go","yo yo","bo la","ro da","so da","ko ci","ko pi","lo ji","lo ri","ro ti","to pi"], type: "kvkv" },
+                    { name: "Aktiviti 3: Frasa Roki", content: ["topi Roki","roda lori","kota raya","milo Kiko","sofa Nona","foto aki","roti soya","bola Moni","kopi Nora","yoyo Bobo"], type: "frasa" },
+                    { name: "Aktiviti 4: Ayat Nora", content: ["Nora ada lori.","Mona suka kopi.","Bobo ada yoyo","Raju suka milo."], type: "ayat" }
+                ]},
+                { unit: "Unit 5: Vokal 'e' Pepet", aktiviti: [
+                    { name: "Aktiviti 1: KV (e)", content: ["e","be","ce","de","ge","he","je","ke","le","me","ne","pe","re","se","te","we","ye","ze"], type: "kv" },
+                    { name: "Aktiviti 2: KV+KV (ke ra)", content: ["ke ra","te bu","de pa","le ga","pe ta","be si","be ri","pe ti","se gi","se pi","se ri","je mu","se du","te bu"], type: "kvkv" }
+                ]},
+                { unit: "Unit 6: 'e' Taling & KV+KV+KV", aktiviti: [
+                    { name: "Aktiviti 1: KV (e taling)", content: ["e","be","ce","de","fe","ge","he","je","ke","le","me","ne","pe","re","se","te","ve","we","ye","ze"], type: "kv" },
+                    { name: "Aktiviti 2: KV+KV (e ja)", content: ["e ja","e la","e sa","be ca","be la","be ta","be za","le ka","le na","me ga","me ja","te ma","ce ti","ce ri","je li","je ti"], type: "kvkv" },
+                    { name: "Aktiviti 3: Ayat", content: ["Seri suka keju.","Zali beli meja kayu.","Gori ada teko kaca.","Bapa bawa beca."], type: "ayat" },
+                    { name: "Aktiviti 4: KV+KV+KV", content: ["ba ha sa","da ha ga","pa ha la","ce ri ta","de ri ta","ge li ga","je ja ka","je ja ri","je ra mi","ka me ra","ke la pa","ke pa la","ke la di","ke ra bu","ke re ta"], type: "kvkv" },
+                    { name: "Aktiviti 5: KV+KV+KV Tambahan", content: ["pe na ri","pe tan i","pe la ri","pe sa ra","pe la ku","pe re ka","di ma na","di sa na","di si ni","ke ko ta","ke si ni","ke ki ri","se ha la","se ha ri","se ri bu"], type: "kvkv" },
+                    { name: "Aktiviti 6: Frasa Panjang", content: ["selalu lari","kereta bapa","tadika Mimi","buku cerita","kelapa muda","kepala batu","cahaya mata","telaga baru"], type: "frasa" },
+                    { name: "Aktiviti 7: Ayat Mudah", content: ["1. Bapa beli kereta baharu.","2. Petani bawa labu muda.","3. Abu ada kerusi kayu jati.","4. Ibu saya wanita Melayu.","5. Saya suka kamera baharu ini.","6. Perahu itu laju.","7. Ali suka ketawa.","8. Keladi bapa itu layu."], type: "ayat" }
+                ]}
+            ],
+            jilid2: [
+                { unit: "Unit 1: Akhiran -an", aktiviti: [
+                    { name: "Aktiviti 1: Baca '-an'", content: ["an","ban","can","dan","fan","gan","han","jan","kan","lan","man","nan","pan","ran","san","tan","van","wan","yan","zan"], type: "kv" },
+                    { name: "Aktiviti 2: Perkataan '-an'", content: ["awan","ikan","aman","badan","cawan","bulan","kawan","hujan","sukan","panda","mandi","bantu","pandu","janji","ganda"], type: "kvkv" },
+                    { name: "Aktiviti 3: Ayat", content: ["Johan suka makan ikan.","Johan makan ikan di taman.","Johan ada lapan ikan.","Masa makan hari hujan."], type: "ayat" }
+                ]},
+                { unit: "Unit 2: Akhiran -in", aktiviti: [
+                    { name: "Aktiviti 1: Baca '-in'", content: ["in","bin","cin","din","fin","gin","hin","jin","kin","lin","min","nin","pin","rin","sin","tin","win","yin","zin"], type: "kv" },
+                    { name: "Aktiviti 2: Perkataan '-in'", content: ["masin","lilin","yakin","salin","kabin","licin","zapin","rajin","yakin","ganti","panda","pintu","binti","minta","dinda","cincin","tinju"], type: "kvkv" },
+                    { name: "Aktiviti 3: Ayat", content: ["Amin kawan Bidin.","Amin dan Bidin rajin.","Amin baca, Bidin salin.","Amin baca buku Upin dan Ipin."], type: "ayat" }
+                ]},
+                { unit: "Unit 3: Akhiran -un", aktiviti: [
+                    { name: "Aktiviti 1: Baca '-un'", content: ["un","bun","cub","dun","fun","gun","hun","jun","kun","lun","mun","nun","pun","run","sun","tun","wun","yun","zun"], type: "kv" },
+                    { name: "Aktiviti 2: Perkataan '-un'", content: ["sabun","gurun","racun","timun","gerun","kebun","dukun","dusun","susun","pundi","kunci","buntu","tuntun"], type: "kvkv" },
+                    { name: "Aktiviti 3: Ayat", content: ["Amin suka makan timun.","Bapa ada timun di kebun.","Amin bantu bapa meracun kebun.","Tiba-tiba hujan turun."], type: "ayat" }
+                ]},
+                { unit: "Unit 4: Akhiran -en & -on", aktiviti: [
+                    { name: "Aktiviti 1: Baca '-en'", content: ["en","ben","cen","den","fen","gen","hen","jen","ken","len","men","nen","pen","ren","sen","ten","wen","yen","zen"], type: "kv" },
+                    { name: "Aktiviti 2: Baca '-on'", content: ["on","bon","con","don","fon","gon","hon","jon","kon","lon","mon","non","pon","ron","son","ton","won","yon","zon"], type: "kv" },
+                    { name: "Aktiviti 3: Baca Gabungan", content: ["oren","reben","besen","sendu","bendi","belon","ronda","calon","bonda","sembilan","tonton","monsun","pepohon","telefon","penonton","bendera","jendela"], type: "frasa" }
+                ]},
+                { unit: "Unit 5: Akhiran -s & -m", aktiviti: [
+                    { name: "Aktiviti 1: Akhiran s", content: ["bas","bis","bus","bes","bos","cas","cis","cus","ces","cos","das","dis","dus","des","dos","gas","gis","gus","ges","gos","jas","jis","jus","jes","jos","kas","kis","kus","kes","kos","las","lis","lus","les","los","mas","mis","mus","mes","mos","nas","nis","nus","nes","nos","pas","pis","pus","pes","pos","ras","ris","rus","res","ros","sas","sis","sus","ses","sos","tas","tis","tus","tes","tos"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Emas", content: ["emas","beras","keris","berus","tulis","boros","lurus","lukis","mulus","tikus","pedas","keris","manis","gusti","kusta","kismis","gerimis","sastera"], type: "kvkv" },
+                    { name: "Aktiviti 3: Frasa", content: ["lapan baris","ikan bilis","tumis kari","rasa manis","habis makan","sambal tumis","jintan manis","buku garis tiga","isteri","pembaris","menepus","menumis","melukis","menapis","berus gigi","buku kamus","putus cinta","kata dusta","kabus pagi","nasi kukus","badan kurus","biji gajus"], type: "frasa" },
+                    { name: "Aktiviti 4: Baca m", content: ["ayam","ulam","apam","enam","kolam","tilam","malam","hitam","ketam","belum","kelim","setem","hakim","ranum","minum","harum","mimpi","lampu","bomba","rimba","timba","limpa","lumba","jumpa","gandum","kuntum","sampul","tumpul"], type: "kvkv" },
+                    { name: "Aktiviti 5: Ayat m", content: ["1. Pak Atam makan tiram.","2. Ibu beli lapan ketam di pasar.","3. Rasa garam itu masin.","4. Bomba bantu padam api.","5. Lampu kakak warna hitam."], type: "ayat" }
+                ]},
+                { unit: "Unit 6: Akhiran -h", aktiviti: [
+                    { name: "Aktiviti 1: Akhiran h", content: ["bah","bih","buh","beh","boh","cah","cih","cuh","ceh","coh","dah","dih","duh","deh","doh","gah","gih","guh","geh","goh","jah","jih","juh","jeh","joh","kah","kih","kuh","keh","koh","lah","lih","luh","leh","loh","mah","mih","muh","meh","moh","nah","nih","nuh","neh","noh","pah","pih","puh","peh","poh","rah","rih","ruh","reh","roh","sah","sih","suh","seh","soh","tah","tih","tuh","teh","toh"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Gajah", content: ["gajah","sedih","jatuh","roboh","boleh","panah","pilih","basuh","bomoh","soleh","susah","pulih","suruh","hodoh","toleh","lebah","dadih","paruh","bodoh","sirih","pesawah","letih","subuh","jodoh","lidah"], type: "kvkv" },
+                    { name: "Aktiviti 3: Cerita Pendek", content: ["Pada pagi subuh ini.","Jihan ke pekan beli baju.","Di rumah kakak suruh basuh baju.","Baju Jihan basuh warna lusuh.","Jihan rasa dukacita."], type: "ayat" }
+                ]},
+                { unit: "Unit 7: Akhiran -ak", aktiviti: [
+                    { name: "Aktiviti 1: Baca -ak", content: ["bak","cak","dak","fak","gak","hak","jak","kak","lak","mak","nak","pak","rak","sak","tak","wak","yak","zak"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Katak", content: ["kakak","katak","gagak","kapak","badak","budak","cicak","masak","tetak","kotak","lemak","bijak","merak","balak","pekak","jarak"], type: "kvkv" },
+                    { name: "Aktiviti 3: Baca Ayat", content: ["1. Kakak dan Siti beli kotak kayu.","2. Dalam kotak kayu ada gagak.","3. Kakak dan Siti suka gagak itu.","4. Kakak letak gagak dalam kotak kayu."], type: "ayat" },
+                    { name: "Aktiviti 4: Nasi Lemak", content: ["1. Kakak suka makan nasi lemak.","2. Pagi ini kakak makan nasi lemak.","3. Kakak beri nasi lemak kepada Siti.","4. Siti pun suka makan nasi lemak."], type: "ayat" }
+                ]},
+                { unit: "Unit 8: Akhiran -ik", aktiviti: [
+                    { name: "Aktiviti 1: Baca '-ik'", content: ["bik","cik","dik","fik","gik","hik","jik","kik","lik","mik","nik","pik","rik","sik","tik","wik","yik","zik"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Balik", content: ["balik","bilik","manik","tarik","batik","komik","celik","didik","betik","titik","petik","serik","tabik","jijik","adik"], type: "kvkv" },
+                    { name: "Aktiviti 3: Ayat", content: ["Safik ada baju batik.","Baju batik Safik warna biru.","Safik takut adik tarik baju batik.","Safik letak baju batik dalam bilik."], type: "ayat" }
+                ]},
+                { unit: "Unit 9: Akhiran -ok", aktiviti: [
+                    { name: "Aktiviti 1: Baca '-ok'", content: ["Pokok","rokok","gosok","kodok","sorok","momok","mogok","colok","belok","jolok","golok"], type: "kvkv" },
+                    { name: "Aktiviti 2: Ayat Kodok", content: ["Kodok besar suka makan betik.","Pak Cik Reza tanam pokok betik.","Kodok besar lari sorok bawah pokok betik.","Pak Cik Reza kerat pokok betik guna golok."], type: "ayat" }
+                ]},
+                { unit: "Unit 10: Akhiran -t", aktiviti: [
+                    { name: "Aktiviti 1: Baca at", content: ["bat","cat","dat","fat","gat","hat","jat","kat","lat","mat","nat","pat","rat","sat","tat","vat","wat","yat","zat"], type: "kv" },
+                    { name: "Aktiviti 2: Baca it", content: ["bit","cit","dit","fit","git","hit","jit","kit","lit","mit","nit","pit","rit","sit","tit","vit","wit","yit","zit"], type: "kv" },
+                    { name: "Aktiviti 3: Baca ut", content: ["but","cut","dut","fut","gut","hut","jut","kut","lut","mut","nut","put","rut","sut","tut","vut","wut","yut","zut"], type: "kv" },
+                    { name: "Aktiviti 4: Baca ot", content: ["bot","cot","dot","fot","got","hot","jot","kot","lot","mot","not","pot","rot","sot","tot","vot","wot","yot","zot"], type: "kv" },
+                    { name: "Aktiviti 5: Baca Penat", content: ["ayat","penat","sikat","pucat","lipat","sesat","gigit","jerit","minit","kulit","rakit","cubit"], type: "kvkv" },
+                    { name: "Aktiviti 6: Baca Ragut", content: ["ragut","lutut","sebut","kedut","perut","belut","corot","sepet","heret","herot","bolot","cepat"], type: "kvkv" },
+                    { name: "Aktiviti 7: Ayat Bapa", content: ["Muka bapa pucat.","Bapa makan biskut kelat.","Bapa makan ubat.","Bapa sakit kepala.","Bapa minta Amin picit kepala.","Bapa juga sakit lutut."], type: "ayat" }
+                ]},
+                { unit: "Unit 11: Akhiran -al", aktiviti: [
+                    { name: "Aktiviti 1: Baca -al", content: ["bal","cal","dal","fal","gal","hal","jal","kal","lal","mal","nal","pal","ral","sal","tal","val","wal","yal","zal"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Kebal", content: ["kebal","mahal","akal","epal","tebal","ajal","nakal","sesal","pecal","pejal","halal","kesal","bedal","kekal","amal","gatal","hafal","bakal","kenal","awal","gagal","bekal","capal","bawal"], type: "kvkv" },
+                    { name: "Aktiviti 3: Ayat Kamal", content: ["1. Kamal suka makan epal dan pecal.","2. Budak nakal itu curi capal Kamal.","3. Kamal kesal kerana capal mahal.","4. Kamal sudah hafal sifir.","5. Kamal tidak mahu gagal."], type: "ayat" }
+                ]},
+                { unit: "Unit 12: Akhiran -il", aktiviti: [
+                    { name: "Aktiviti 1: Baca -il", content: ["bil","cil","dil","fil","gil","hil","jil","kil","lil","mil","nil","pil","ril","sil","til","wil","yil","zil"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Sambil", content: ["sambil","bedil","tahil","hasil","kecil","gigil","wakil","dalil","kancil","degil","hamil","kerdil","adil","jahil","katil","ketil"], type: "kvkv" },
+                    { name: "Aktiviti 3: Cerita Kamil", content: ["1. Ibu Kamil hamil.","2. Badan Kamil kecil.","3. Kamil budak degil.","4. Kamil selalu jatuh katil.","5. Katil itu kecil.","6. Kamil takut kena ketil."], type: "ayat" }
+                ]},
+                { unit: "Unit 13: Akhiran -ul & -ol", aktiviti: [
+                    { name: "Aktiviti 1: Baca '-ul'", content: ["bul","cul","dul","ful","gul","hul","jul","kul","lul","mul","nul","pul","rul","sul","tul","wul","yul","zul"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Muncul", content: ["muncul","pukul","sampul","pensel","bendul","bakul","bisul","dodol","judul","tukul","ketul","botol","sugul","tumpul","wisel","toyol"], type: "kvkv" },
+                    { name: "Aktiviti 3: Ayat Badul", content: ["1. Badul beli wisel dan pensel.","2. Pensel itu tumpul.","3. Badul simpan pensel dalam bakul.","4. Tiba-tiba muncul toyol.","5. Badul pukul toyol guna botol."], type: "ayat" }
+                ]},
+                { unit: "Unit 14: Akhiran -r", aktiviti: [
+                    { name: "Aktiviti 1: Akhiran r", content: ["bar","bir","bur","ber","bor","car","cir","cur","cer","cor","dar","dir","dur","der","dor","gar","ger","gir","gur","gor","jar","jir","jur","jer","jor","kar","kir","kur","ker","kor","lar","lir","lur","ler","lor","mar","mir","mur","mer","mor","nar","nir","nur","ner","nor","par","pir","pur","per","por","rar","rir","rur","rer","ror","sar","sir","sur","ser","sor","tar","tir","tur","ter","tor"], type: "kv" },
+                    { name: "Aktiviti 2: Baca Ular", content: ["ular","akar","mawar","tikar","lapar","alir","pasir","lahir","fikir","petir","jalur","kapur","kumur","jujur","bubur","obor","kotor","bocor","Bidor","Zohor"], type: "kvkv" },
+                    { name: "Aktiviti 3: Baca Sifar", content: ["sifar","sayur","pasar","bayar","dadar","sifir","getir","butir","ukir","cicir","dapur","catur","cucur","tabur","subur","merdu","pergi","kerja","leper","kertas"], type: "kvkv" },
+                    { name: "Aktiviti 4: Frasa Terjun", content: ["air terjun","badan cergas","terbit matahari","kertas kerja","cermin bersih","serbuk lada","komputer lama","gambar cantik"], type: "frasa" }
+                ]},
+                { unit: "Unit 15: Konsonan -p", aktiviti: [
+                    { name: "Aktiviti 1: Bunyi Akhir Konsonan P", content: ["atap","asap","ucap","hisap","cakap","silap","tahap","sirap","letup","celup","hidup","tutup","cukup","kuyup","gelap","kutip","kerap","cekap","tetap","sedap","hirup","legap","genap","mirip"], type: "kvkv" },
+                    { name: "Aktiviti 3: Baca Gabungan", content: ["bersin","cermin","cerpen","cerdik","cergas","derma","kertas","kerja","mercun","merbuk","perlu","serbu","serbuk","serban","sergam","terbit"], type: "kvkv" },
+                    { name: "Aktiviti 4: Baca Lagi", content: ["serban","derma","serbuk","cermin","cerpen","kertas","terjun","terkam","mercun"], type: "kvkv" }
+                ]},
+                { unit: "Unit 16: Pengukuhan", aktiviti: [
+                    { name: "Aktiviti 1: Eja dan Baca", content: ["ketupat","pemadam","selipar","telefon","basikal","belatuk","gerabak","keledek","kelawar","cendawan","cempedak","sembilan","komputer","jambatan","membasuh","landasan","pembaris","rambutan"], type: "kvkv" },
+                    { name: "Aktiviti 2: Satu Suku Kata", content: ["bas","gol","kos","ran","bil","jag","kon","ros","but","jam","lap","sup","beg","jip","mop","sos","bot","jus","nat","tas","bom","jet","pam","tin","cat","jem","pun","van","cap","jom","pin","vas","dan","kad","pil","wau","das","kek","pen","zip","gam","kes","pos","gas","rak"], type: "kv" },
+                    { name: "Aktiviti 3: Tiga Suku Kata", content: ["tetikus","pulasan","jelajah","perakam","gerabak","pasukan","belacan","sarapan","warisan","cerakin","sahabat","belatuk","sebelah","gamelan","seramik","pelepah","keropok","pelopor","merosot","jenazah","teladan","ceroboh","penawar","nasihat"], type: "kvkv" },
+                    { name: "Aktiviti 4: Cerita Ular", content: ["1. Ini ular.\nUlar tidak berkaki.\nbadan ular bersisik.","2. Ini awan.\nAwan bertompok-tompok di udara.\nAwan turun menjadi hujan.","3. Ini ibu ayam.\nIbu ayam bertelur.\nIbu ayam berketuk sesudah bertelur."], type: "ayat" },
+                    { name: "Aktiviti 5: Cerita Sarin", content: ["1. Nafih merupakan guru pelatih di Sekolah Kebangsaan Gigih Permai.","2. Sarin memilih kasut yang sesuai untuk dihadiahkan kepada saudaranya.","3. Rasni mematikan gas di atas dapur kerana air yang dimasak sudah mendidih."], type: "ayat" },
+                    { name: "Aktiviti 6: Cerita Ayop", content: ["1. Latip kutip batu.","2. Ibu beli sudip kayu.","3. Jari kakak kena sirip ikan.","4. Ayop cekap masak.","5. Ayop cekap masak sup sirip ikan yu.","6. Ayop juga cekap masak ayam kicap.","7. Lepas masak, Ayop hirup sup itu.","8. Rasa sup itu sedap.","9. Kakak Ayop pula masak sirap dan karipap.","10. Tiba-tiba api malap.","11. Ayop rasa gugup.","12. Ayop terus tutup api dapur itu."], type: "ayat" }
+                ]}
+            ]
+        };
+
+        const games = [
+            { id: 'thief', name: 'TANGKAP PENCURI', icon: '🦹‍♂️', desc: 'Tangkap pencuri dengan kata yang betul!', type: 'move', written: 'Wira, cepat tangkap pencuri yang bawa kata-kata yang betul tu!' },
+            { id: 'balloon', name: 'MISI BELON', icon: '🎈', desc: 'Pecahkan belon kata sasaran!', type: 'float', written: 'Jom pecahkan belon yang ada kata rahsia kita sebelum ia terbang tinggi.' },
+            { id: 'asteroid', name: 'TEMBAK ASTEROID', icon: '☄️', desc: 'Musnahkan asteroid kata sasaran!', type: 'fall', written: 'Wira, tembak asteroid yang bawa kata-kata sasaran kita sebelum jatuh!' },
+            { id: 'chest', name: 'HARTA KARUN', icon: '💎', desc: 'Pilih peti harta karun kata!', type: 'static', written: 'Mana satu peti harta karun yang ada kata-kata rahsia ya? Pilih satu.' },
+            { id: 'sound', name: 'CARI BUNYI', icon: '🎧', desc: 'Dengar bunyi & pilih teksnya!', type: 'static', written: 'Dengar betul-betul bunyi audio ni, lepas tu tekan teks yang sepadan.' },
+            { id: 'flash', name: 'RADAR KILAT', icon: '📡', desc: 'Pilih kata sebelum ia ghaib!', type: 'flash', written: 'Lekas! Tekan pada perkataan tu sepantas mungkin sebelum dia hilang ghaib.' },
+            { id: 'syllable', name: 'MISI SUKU KATA', icon: '🧩', desc: 'Lengkapkan kepingan kata!', type: 'quiz', written: 'Jom kita cantumkan kepingan suku kata ni untuk membina perkataan yang betul.' },
+            { id: 'super', name: 'KELAJUAN WIRA', icon: '⚡', desc: 'Ujian kelajuan superhero!', type: 'move', written: 'Uji kelajuan superhero anda! Tekan kata sasaran sepantas kilat!' }
+        ];
+
+        // Global State
+        let currentMuridName = "";
+        let currentSchool = ""; 
+        let currentMuridCoins = 0;
+        let malayVoice = null;
+        let currentJilid = 1;
+        let currentUnitIdx = 0;
+        let currentAktIdx = 0;
+        let currentItemIdx = 0;
+        let isRecording = false;
+        let mediaRecorder;
+        let audioChunks = [];
+        let gameActive = false;
+        let gameScore = 0;
+        let gameTimer = 30;
+        let gameInterval = null;
+        let targetWord = "";
+        let bgmAudio = new Audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-17.mp3");
+        bgmAudio.loop = true;
+        bgmAudio.volume = 0.1;
+        let isMuted = false;
+
+        const startApp = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) { console.error("Auth initialization error:", err); }
+        };
+
+        window.onload = async () => {
+            await startApp();
+            init();
+        };
+
+        async function init() {
+            try {
+                loadVoices();
+                onAuthStateChanged(auth, (u) => { });
+            } catch (e) { console.error("Ralat Init:", e); }
+        }
+
+        function loadVoices() {
+            const v = window.speechSynthesis.getVoices();
+            // Strictly Malaysian Malay
+            malayVoice = v.find(x => x.lang === 'ms-MY' || x.lang === 'ms_MY') || 
+                         v.find(x => x.lang.includes('Malaysia')) ||
+                         v.find(x => x.lang.startsWith('ms'));
+        }
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+
+        window.toggleMusic = () => {
+            isMuted = !isMuted;
+            if(isMuted) { bgmAudio.pause(); document.getElementById('music-icon').innerText = "🔇"; }
+            else { bgmAudio.play().catch(()=>{}); document.getElementById('music-icon').innerText = "🎵"; }
+        };
+
+        window.showMuridLogin = () => { hideAll(); document.getElementById('murid-login').classList.remove('hidden'); };
+        window.showGuruLogin = () => { hideAll(); document.getElementById('guru-login').classList.remove('hidden'); };
+        window.resetToLanding = () => { hideAll(); document.getElementById('landing-screen').classList.remove('hidden'); document.getElementById('coin-counter-nav').classList.add('hidden'); stopGame(); };
+
+        window.loginMurid = async () => {
+            const n = document.getElementById('murid-name-input').value.trim().toUpperCase();
+            const s = document.getElementById('murid-school-input').value.trim().toUpperCase();
+            const user = auth.currentUser;
+            if(!n || !s || !user) return;
+            const btn = document.getElementById('btn-login-murid');
+            const loader = document.getElementById('login-loader-murid');
+            const txt = document.getElementById('login-btn-text');
+            btn.disabled = true; loader.classList.remove('hidden'); txt.innerText = "BERSİAP SEDİA...";
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'students', n);
+                const snap = await getDoc(docRef);
+                if(!snap.exists()) {
+                    await setDoc(docRef, { name: n, school: s, coins: 0, completedActivities: [], lastLogin: serverTimestamp(), uid: user.uid });
+                } else {
+                    await updateDoc(docRef, { lastLogin: serverTimestamp(), school: s });
+                }
+                currentMuridName = n; currentSchool = s;
+                onSnapshot(docRef, (d) => {
+                    const data = d.data();
+                    currentMuridCoins = data.coins || 0;
+                    document.getElementById('user-coins-val').innerText = currentMuridCoins;
+                    document.getElementById('welcome-coins').innerText = currentMuridCoins;
+                    if(!document.getElementById('game-grid-screen').classList.contains('hidden')) updateGameGridUI();
+                });
+                document.getElementById('user-display').innerText = `HAI, ${n}!`;
+                document.getElementById('school-display-badge').innerText = s;
+                document.getElementById('coin-counter-nav').classList.remove('hidden');
+                if(!isMuted) bgmAudio.play().catch(()=>{});
+                hideAll(); document.getElementById('welcome-screen').classList.remove('hidden');
+            } catch (e) { btn.disabled = false; loader.classList.add('hidden'); txt.innerText = "JOM MULA MISI!"; }
+        };
+
+        window.loginGuru = () => {
+            const s = document.getElementById('guru-school-input').value.trim().toUpperCase();
+            const p = document.getElementById('guru-pass').value;
+            if(!s || p !== "guru123") return;
+            document.getElementById('teacher-school-display').innerText = s;
+            hideAll(); document.getElementById('guru-dashboard').classList.remove('hidden');
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'students'), (snap) => {
+                const tbody = document.getElementById('murid-list-body');
+                tbody.innerHTML = "";
+                snap.docs.forEach(d => {
+                    const data = d.data();
+                    if(data.school === s) {
+                        const tr = document.createElement('tr');
+                        tr.className = "bg-white border-2 border-black";
+                        let lastActiveStr = "-";
+                        if (data.lastLogin && typeof data.lastLogin.toDate === 'function') {
+                            lastActiveStr = data.lastLogin.toDate().toLocaleString('ms-MY');
+                        }
+                        tr.innerHTML = `<td class="p-2 font-bold uppercase">${data.name}</td><td class="p-2 text-center">${data.completedActivities?.length || 0}</td><td class="p-2 text-center font-bold">${data.coins}🪙</td><td class="p-2 text-center"><button onclick="openRecordings('${data.name}')" class="bg-red-600 text-white px-3 py-1 rounded text-[9px] font-bold">FAIL</button></td><td class="p-2 text-right text-[10px] italic opacity-70">${lastActiveStr}</td>`;
+                        tbody.appendChild(tr);
+                    }
+                });
+            });
+        };
+
+        window.showJilid = (num) => {
+            currentJilid = num; hideAll(); document.getElementById('unit-selection').classList.remove('hidden');
+            const grid = document.getElementById('unit-grid'); grid.innerHTML = "";
+            const dataArr = (num === 1 ? appData.jilid1 : appData.jilid2);
+            dataArr.forEach((u, i) => {
+                const b = document.createElement('button');
+                b.className = "bubble-btn bg-white p-3 rounded-xl flex flex-col items-center justify-center min-h-[120px] shadow-[4px_4px_0px_black]";
+                b.onclick = () => showActivities(i);
+                b.innerHTML = `<div class='text-4xl mb-1'>📗</div><div class='text-[10px] font-bold uppercase text-center leading-tight'>${u.unit}</div>`;
+                grid.appendChild(b);
+            });
+            document.getElementById('jilid-title').innerText = `JILID ${num}`;
+        };
+
+        window.showActivities = (idx) => {
+            currentUnitIdx = idx; hideAll(); document.getElementById('activity-selection').classList.remove('hidden');
+            const u = (currentJilid === 1 ? appData.jilid1 : appData.jilid2)[idx];
+            document.getElementById('unit-title-header').innerText = u.unit;
+            const grid = document.getElementById('activity-grid'); grid.innerHTML = "";
+            u.aktiviti.forEach((a, i) => {
+                const b = document.createElement('button');
+                b.className = "bubble-btn bg-white p-3.5 rounded-xl flex items-center gap-3 w-full text-left shadow-[4px_4px_0px_black]";
+                b.onclick = () => startStudy(i);
+                b.innerHTML = `<span class='bg-red-600 text-white min-w-[30px] h-8 flex items-center justify-center rounded-lg font-black text-xs'>${i+1}</span> <span class='font-bold uppercase text-xs'>${a.name}</span>`;
+                grid.appendChild(b);
+            });
+        };
+
+        window.startStudy = (idx) => {
+            currentAktIdx = idx; currentItemIdx = 0; hideAll(); document.getElementById('study-area').classList.remove('hidden');
+            document.getElementById('student-visual').innerText = ['🦸‍♂️','🦸‍♀️','🚀','🤖'][Math.floor(Math.random()*4)];
+            updateDisplay();
+        };
+
+        function updateDisplay() {
+            const uArr = (currentJilid === 1 ? appData.jilid1 : appData.jilid2);
+            const akt = uArr[currentUnitIdx].aktiviti[currentAktIdx];
+            const text = akt.content[currentItemIdx];
+            const display = document.getElementById('content-display');
+            if(akt.type === 'ayat') {
+                display.innerHTML = `<div class='text-2xl md:text-3xl leading-relaxed text-left normal-case'>${text.replace(/\n/g, '<br>')}</div>`;
+            } else {
+                const syl = text.split(' ');
+                display.innerHTML = syl.map((s, i) => {
+                    const colorClass = (i % 2 === 1) ? "syllable-highlight" : "";
+                    return `<span class='${colorClass}'>${s}</span>`;
+                }).join(' ');
+            }
+            document.getElementById('item-counter').innerText = `BAHAN ${currentItemIdx + 1} / ${akt.content.length}`;
+            document.getElementById('prev-btn').disabled = (currentItemIdx === 0);
+        }
+
+        window.nextItem = async () => {
+            const uArr = (currentJilid === 1 ? appData.jilid1 : appData.jilid2);
+            const akt = uArr[currentUnitIdx].aktiviti[currentAktIdx];
+            if(currentItemIdx < akt.content.length - 1) {
+                currentItemIdx++; updateDisplay();
+            } else {
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', currentMuridName), {
+                    coins: increment(5), completedActivities: arrayUnion(`${currentJilid}-${currentUnitIdx}-${currentAktIdx}`)
+                });
+                showMissionResult("MANTAP WIRA!", "Misi dah siap. Anda dapat 5 koin ganjaran!", "+5 🪙", "🏆");
+            }
+        };
+
+        window.showGameGrid = () => {
+            hideAll(); stopGame();
+            document.getElementById('game-grid-screen').classList.remove('hidden');
+            updateGameGridUI();
+        };
+
+        function updateGameGridUI() {
+            const container = document.getElementById('game-list-container');
+            container.innerHTML = "";
+            const isLocked = currentMuridCoins < 15;
+            games.forEach(g => {
+                const b = document.createElement('button');
+                b.className = `bubble-btn bg-white p-4 rounded-2xl flex flex-col items-center text-center group transition-all duration-300 ${isLocked ? 'grayscale opacity-60 cursor-not-allowed border-gray-400' : 'hover:scale-105 hover:bg-yellow-50 border-black shadow-[4px_4px_0px_black]'}`;
+                b.disabled = isLocked;
+                b.onclick = () => initGame(g.id);
+                b.innerHTML = `
+                    <div class='text-5xl mb-2'>${isLocked ? '🔒' : g.icon}</div>
+                    <div class='text-[10px] font-black uppercase mb-1 ${isLocked ? 'text-gray-500' : 'text-black'}'>${g.name}</div>
+                    <div class='text-[8px] font-bold opacity-60 leading-tight mb-2'>${g.desc}</div>
+                    <div class='mt-auto w-full py-1 rounded text-[8px] font-black ${isLocked ? 'bg-gray-300 text-gray-600' : 'bg-red-600 text-white'}'>
+                        ${isLocked ? 'KUMPUL 15 🪙' : 'KOS: 15 🪙'}
+                    </div>
+                `;
+                container.appendChild(b);
+            });
+        }
+
+        async function initGame(gameId) {
+            if(currentMuridCoins < 15) return;
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', currentMuridName), { coins: increment(-15) });
+            const game = games.find(g => g.id === gameId);
+            hideAll();
+            document.getElementById('game-play-screen').classList.remove('hidden');
+            document.getElementById('game-title-display').innerText = game.name;
+            document.getElementById('game-written-instruction').innerText = game.written;
+            gameScore = 0; gameTimer = 30; gameActive = true;
+            document.getElementById('game-score').innerText = gameScore;
+            document.getElementById('game-timer').innerText = gameTimer;
+            speakText(game.voice);
+            setTimeout(() => {
+                startNewRound(gameId);
+                gameInterval = setInterval(() => {
+                    gameTimer--;
+                    document.getElementById('game-timer').innerText = gameTimer;
+                    if(gameTimer <= 0) stopGame(true);
+                }, 1000);
+            }, 3000); 
+        }
+
+        function startNewRound(gameId) {
+            const arena = document.getElementById('game-arena'); arena.innerHTML = "";
+            const pool = [];
+            [appData.jilid1, appData.jilid2].forEach(j => j.forEach(u => u.aktiviti.forEach(a => { if(a.type !== 'ayat') pool.push(...a.content); })));
+            const words = pool.length > 5 ? pool.map(w => w.replace(/\s/g, "").toUpperCase()) : ["BAS", "EPAL", "IKAN", "AWAN", "SABUN", "TIMUN", "BOLA", "GULA"];
+            targetWord = words[Math.floor(Math.random() * words.length)];
+            document.getElementById('game-target-word').innerText = targetWord;
+            speakText(targetWord);
+            const type = games.find(g => g.id === gameId).type;
+            const icon = games.find(g => g.id === gameId).icon;
+            for(let i=0; i<5; i++) {
+                const w = (i === 0) ? targetWord : words[Math.floor(Math.random() * words.length)];
+                const el = document.createElement('div');
+                el.className = "game-target";
+                el.innerHTML = `<span class='text-4xl'>${icon}</span><div class='game-label learning-font uppercase'>${w}</div>`;
+                if(type === 'static' || type === 'quiz') {
+                    el.style.position = "relative"; el.classList.add("m-4", "inline-flex");
+                    arena.className = "game-canvas flex flex-wrap justify-center items-center";
+                } else {
+                    arena.className = "game-canvas relative";
+                    el.style.left = (5 + Math.random() * 80) + "%";
+                    el.style.top = (5 + Math.random() * 80) + "%";
+                    if(type === 'float') el.animate([{ transform: 'translateY(420px)' }, { transform: 'translateY(-80px)' }], { duration: 3500 + Math.random()*2000, iterations: Infinity });
+                    else if(type === 'fall') el.animate([{ transform: 'translateY(-80px)' }, { transform: 'translateY(420px)' }], { duration: 3500 + Math.random()*2000, iterations: Infinity });
+                }
+                el.onclick = () => {
+                    if(w === targetWord) { 
+                        playSFX("https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3"); 
+                        gameScore += 10; document.getElementById('game-score').innerText = gameScore; 
+                        startNewRound(gameId); 
+                    } else { 
+                        playSFX("https://assets.mixkit.co/active_storage/sfx/951/951-preview.mp3"); 
+                        el.style.opacity = "0.3"; el.style.pointerEvents = "none";
+                    }
+                };
+                arena.appendChild(el);
+            }
+        }
+
+        async function stopGame(showResult = false) {
+            gameActive = false; clearInterval(gameInterval);
+            if(showResult) {
+                const reward = Math.floor(gameScore / 10);
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', currentMuridName), { coins: increment(reward) });
+                showMissionResult("TAMAT!", `Skor anda: ${gameScore}.`, `+${reward} 🪙`, "🎮");
+            }
+        }
+
+        function showMissionResult(title, desc, rewardText, icon) {
+            document.getElementById('mission-title').innerText = title;
+            document.getElementById('mission-desc').innerText = desc;
+            document.getElementById('mission-reward').innerText = rewardText;
+            document.getElementById('mission-icon').innerText = icon;
+            document.getElementById('mission-modal').classList.remove('hidden');
+        }
+
+        window.closeMissionModal = () => {
+            document.getElementById('mission-modal').classList.add('hidden');
+            if(!gameActive) showGameGrid();
+        };
+
+        window.speakGameTarget = () => speakText(targetWord);
+        window.speakContent = () => speakText(document.getElementById('content-display').innerText);
+        function speakText(t) {
+            if (!t) return;
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(t);
+            if(malayVoice) u.voice = malayVoice;
+            u.lang = 'ms-MY'; u.rate = 0.8;
+            bgmAudio.volume = 0.03;
+            u.onend = () => bgmAudio.volume = 0.1;
+            window.speechSynthesis.speak(u);
+        }
+
+        function hideAll() {
+            ['landing-screen', 'murid-login', 'guru-login', 'guru-dashboard', 'welcome-screen', 'unit-selection', 'activity-selection', 'study-area', 'game-grid-screen', 'game-play-screen', 'recording-modal', 'mission-modal'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+        }
+        window.backToWelcome = () => { hideAll(); document.getElementById('welcome-screen').classList.remove('hidden'); };
+        window.backToUnits = () => { hideAll(); document.getElementById('unit-selection').classList.remove('hidden'); };
+        window.backToActivities = () => { hideAll(); document.getElementById('activity-selection').classList.remove('hidden'); };
+        window.prevItem = () => { if(currentItemIdx > 0) { currentItemIdx--; updateDisplay(); } };
+        window.closeModal = () => document.getElementById('recording-modal').classList.add('hidden');
+        
+        window.openRecordings = (name) => {
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'recordings'), (snap) => {
+                const list = document.getElementById('recording-list');
+                list.innerHTML = "";
+                snap.docs.forEach(d => {
+                    const r = d.data();
+                    if(r.studentName === name) {
+                        const div = document.createElement('div');
+                        div.className = "bg-gray-100 p-3 border-2 border-black rounded-lg mb-2";
+                        div.innerHTML = `<p class='text-[8px] font-black opacity-50 uppercase'>${r.activity}</p><p class='font-bold text-sm'>${r.text}</p><audio controls src='${r.audio}' class='w-full mt-2 h-8'></audio>`;
+                        list.prepend(div);
+                    }
+                });
+                document.getElementById('recording-modal').classList.remove('hidden');
+            }, (err) => console.error(err));
+        };
+
+        window.toggleRecording = async () => {
+            if(!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    mediaRecorder = new MediaRecorder(stream); audioChunks = [];
+                    mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+                    mediaRecorder.onstop = async () => {
+                        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                        const reader = new FileReader(); reader.readAsDataURL(blob);
+                        reader.onloadend = async () => {
+                            const uArr = (currentJilid === 1 ? appData.jilid1 : appData.jilid2);
+                            const akt = uArr[currentUnitIdx].aktiviti[currentAktIdx];
+                            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'recordings'), {
+                                studentName: currentMuridName, activity: akt.name, text: akt.content[currentItemIdx], audio: reader.result, timestamp: serverTimestamp()
+                            });
+                        };
+                    };
+                    mediaRecorder.start(); isRecording = true;
+                    document.getElementById('record-btn').classList.replace('bg-red-600', 'bg-black');
+                    document.getElementById('mic-icon').innerText = '⏹️';
+                    document.getElementById('record-status').style.opacity = 1;
+                } catch(e) { alert("Wira, kita perlukan akses mikrofon untuk rakam suara."); }
+            } else {
+                mediaRecorder.stop(); isRecording = false;
+                document.getElementById('record-btn').classList.replace('bg-black', 'bg-red-600');
+                document.getElementById('mic-icon').innerText = '🎤';
+                document.getElementById('record-status').style.opacity = 0;
+            }
+        };
+    </script>
+</body>
+</html>
